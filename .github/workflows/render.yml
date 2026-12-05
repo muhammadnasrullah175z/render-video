@@ -5,17 +5,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
       - name: Bongkar ZIP
-        run: unzip -q *.zip -d proyek
+        run: |
+          ls -la
+          unzip -q -o ./*.zip -d proyek
+          find proyek -maxdepth 4 -not -path '*/node_modules*' | head -150
+      - name: Install
+        run: |
+          PKG=$(grep -rl --include=package.json '"remotion"' proyek | grep -v node_modules | head -1)
+          echo "Proyek: $PKG"
+          test -n "$PKG" || { echo "package.json Remotion tidak ditemukan"; exit 1; }
+          echo "DIR=$(dirname "$PKG")" >> "$GITHUB_ENV"
+          cd "$(dirname "$PKG")" && npm install --no-audit --no-fund
       - name: Render
         run: |
-          cd "$(dirname "$(find proyek -name remotion.config.ts -not -path '*/node_modules/*' | head -1)")"
-          npm install
-          ID=$(npx remotion compositions --quiet | tr ' ' '\n' | grep -v '^$' | head -1)
+          cd "$DIR"
+          npx remotion compositions
+          ID=$(npx remotion compositions --quiet 2>/dev/null | tr ' ' '\n' | grep -v '^$' | head -1)
           echo "Composition: $ID"
           npx remotion render "$ID" out/video.mp4 --gl=swangle --concurrency=100%
           mkdir -p "$GITHUB_WORKSPACE/hasil" && cp out/video.mp4 "$GITHUB_WORKSPACE/hasil/"
